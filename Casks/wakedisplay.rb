@@ -10,15 +10,15 @@ cask "wakedisplay" do
   desc "Menu-bar utility to wake dark USB-C displays and unlock hidden HiDPI scaling"
   homepage "https://github.com/jasonhuzhensheng/WakeDisplay"
 
-  depends_on macos: ">= :monterey"
-  depends_on arch: :arm64
   auto_updates true
+  depends_on arch: :arm64
+  depends_on macos: :monterey
 
   app "WakeDisplay.app"
 
   # The app is ad-hoc signed (not notarized), so clear the download quarantine flag
-  postflight do
-    system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{appdir}/WakeDisplay.app"]
+  postflight_steps do
+    run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{appdir}}/WakeDisplay.app"]
   end
 
   uninstall launchctl: "com.jason.wakedisplay",
