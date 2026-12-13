@@ -43,7 +43,10 @@ swiftc -Osize -wmo -enforce-exclusivity=unchecked -Xfrontend -disable-reflection
   -Xlinker -dead_strip -Xlinker -dead_strip_dylibs "${EXTRA[@]}" -framework Cocoa -framework Carbon -framework IOKit -framework Metal -framework QuartzCore
 strip -x "$APP/Contents/MacOS/WakeDisplay"
 
-codesign --force --sign - "$APP"   # ad-hoc 签名 / ad-hoc signature
+# 用钥匙串里固定的开发证书签名：隐私权限按签名记，ad-hoc 每次重新编译 cdhash 都变、权限就丢；没有证书才退回 ad-hoc
+SIGN_ID="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | awk '/"Apple Development: /{print $2; exit}')}"
+xattr -cr "$APP"
+codesign --force --timestamp=none --sign "${SIGN_ID:--}" "$APP"   # ad-hoc 签名 / ad-hoc signature
 
 # CI sets SKIP_INSTALL=1 to only build the .app
 if [ -n "$SKIP_INSTALL" ]; then echo "✅ Built $APP $VERSION"; exit 0; fi
