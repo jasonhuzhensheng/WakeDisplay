@@ -673,6 +673,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             CrashReporter.start()
             WakeReminder.start()
             startDisplayWatcher()
+            ReopenHere.install()
             trace("ready")
         }
         // ③ After 1 s: per-display settings and the light sensor (only if the user turned it on)
@@ -694,7 +695,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Free the menu's items once it closes (rebuilt fresh on the next open)
     func menuDidClose(_ menu: NSMenu) {
-        DispatchQueue.main.async { menu.removeAllItems() }
+        DispatchQueue.main.async { menu.removeAllItems(); WakeState.save(preventSleep: self.preventSleepID != 0) }
     }
 
     func applicationWillTerminate(_ n: Notification) { outdoor.stop(); EInk.stopAll(); SoftDisconnect.reconnectAll(); CrashReporter.cleanExit() }
@@ -706,7 +707,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             switch url.host ?? "" {
             case "wake":    wakeSoft()
             case "reset":   wakeHard()
-            case "outdoor": actToggleOutdoor()
+            case "outdoor":
+                // wakedisplay://outdoor?on=1|0 sets it (MCP); bare wakedisplay://outdoor toggles
+                if let on = query(url, "on") { if (on == "1") != outdoor.isOn { outdoor.toggle(); updateIcon() } }
+                else { actToggleOutdoor() }
+            case "mode":       // wakedisplay://mode?display=<id>&mode=original|reading|eink|coding|movie|gaming
+                if let d = query(url, "display").flatMap({ UInt32($0) }), let m = query(url, "mode") {
+                    EInk.set(d, WakeState.mode(m))
+                }
+            case "grayscale":  // wakedisplay://grayscale?on=1|0
+                if let on = query(url, "on") { EInk.setGrayAll(on == "1") }
+            case "resolution": // wakedisplay://resolution?display=<id>&w=&h=&hidpi=1&hz=
+                if let d = query(url, "display").flatMap({ UInt32($0) }), let w = query(url, "w").flatMap({ Int($0) }),
+                   let h = query(url, "h").flatMap({ Int($0) }) {
+                    let hidpi = query(url, "hidpi") == "1", hz = query(url, "hz").flatMap { Int($0) }
+                    let all = scaleModes(for: scalingTarget(d)).filter { $0.w == w && $0.h == h && $0.hidpi == hidpi }
+                    if let m = all.first(where: { $0.hz == hz }) ?? all.first {
+                        setMode(scalingTarget(d), m.mode)
+                        if hidpiVirtuals[d] != nil { UserDefaults.standard.set(m.w, forKey: displayKey(d)) }
+                        else { PerDisplay.saveMode(d) }
+                    }
+                }
             case "eink":    actToggleEInk()
             case "larger":  if let d = physicalExternals().first { stepScaled(d, larger: true) }
             case "smaller": if let d = physicalExternals().first { stepScaled(d, larger: false) }
@@ -714,6 +735,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             default: break
             }
         }
+    }
+
+    func query(_ url: URL, _ key: String) -> String? {
+        URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == key }?.value
+    }
+
+    /// Clicking the app again (Finder / Launchpad / `open`) while it runs: open the menu where the mouse is,
+    /// on the current screen and Space. Background `open -g` (MCP, gateway) also sends reopen — ignore those.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard ReopenHere.userAskedReopen() else { return false }
+        DispatchQueue.main.async { self.popMenuAtMouse() }
+        return false
     }
 
     /// ⌃⌥⌘M: open the menu at the mouse pointer (works even if the icon is hidden behind the notch)
@@ -990,6 +1023,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         img.isTemplate = true
         img.accessibilityDescription = "WakeDisplay"
         statusItem.button?.image = img
+        if rise >= 1 { WakeState.save(preventSleep: keepAwake) }   // for `WakeDisplay --mcp` queries
     }
 
     @objc func actApplyPmset() {
@@ -1125,6 +1159,8 @@ func trace(_ what: String) {
 #else
 @inline(__always) func trace(_ what: String) {}
 #endif
+
+WakeMCP.handle()   // --mcp / --tool / --tools: MCP and command line, no menu-bar icon (see McpServer.swift)
 
 let app = NSApplication.shared
 let delegate = AppDelegate()
