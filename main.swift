@@ -238,6 +238,9 @@ func nativeMode(_ d: CGDirectDisplayID) -> CGDisplayMode? {
     }
 }
 
+/// Familiar "looks like" sizes (16:9 and 16:10) added when they match a panel's aspect ratio
+let commonSizes: [(w: Int, h: Int)] = [(1600, 900), (1440, 810), (1680, 1050), (1440, 900)]
+
 /// "Looks like" sizes offered for a W×H panel: from 1/2 (largest text) up to native (smallest text)
 func logicalSizes(_ W: Int, _ H: Int) -> [(w: Int, h: Int)] {
     let factors: [Double] = [1.0, 0.8889, 0.8, 0.75, 0.6667, 0.5833, 0.5]
@@ -246,6 +249,11 @@ func logicalSizes(_ W: Int, _ H: Int) -> [(w: Int, h: Int)] {
         let w = Int((Double(W) * f / 8).rounded()) * 8
         let h = Int((Double(w) * Double(H) / Double(W) / 2).rounded()) * 2
         if !out.contains(where: { $0.0 == w }) { out.append((w, h)) }
+    }
+    // Panels whose top mode is already 2× (e.g. 3840×2160 on a 16:9 screen) would stop at 1920×1080;
+    // also offer the common larger-text sizes of the same aspect ratio, down to 0.375× native width
+    for c in commonSizes where c.w * H == c.h * W && c.w * 8 >= W * 3 && !out.contains(where: { $0.0 == c.w }) {
+        out.append((c.w, c.h))
     }
     return out.map { (w: $0.0, h: $0.1) }
 }
