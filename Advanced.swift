@@ -307,7 +307,7 @@ enum QuickLayout: Int, CaseIterable {
         var ids = [CGDirectDisplayID](repeating: 0, count: 16); var n: UInt32 = 0
         CGGetActiveDisplayList(16, &ids, &n)
         let active = ids.prefix(Int(n)).filter { CGDisplayMirrorsDisplay($0) == kCGNullDirectDisplay }
-        let ref = active.first { CGDisplayIsBuiltin($0) != 0 } ?? CGMainDisplayID()
+        let ref: CGDirectDisplayID = active.first(where: { CGDisplayIsBuiltin($0) != 0 }) ?? CGMainDisplayID()
         let others = active.filter { $0 != ref }
         return others.isEmpty ? nil : (ref, others)
     }

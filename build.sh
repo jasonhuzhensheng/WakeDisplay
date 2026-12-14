@@ -5,7 +5,7 @@
 set -e
 cd "$(dirname "$0")"
 
-VERSION="1.31"
+VERSION="1.32"
 APP=WakeDisplay.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -39,11 +39,14 @@ EXTRA=()
 [ -n "$LINK_MAP" ] && EXTRA=(-Xlinker -map -Xlinker linkmap.txt)   # CI size analysis
 [ -n "$TRACE" ] && EXTRA+=(-D TRACE)                                  # CI startup timing build
 # -Osize: optimise for size · -dead_strip: drop unused code · strip -x: drop local symbols
-swiftc -Osize -wmo -enforce-exclusivity=unchecked -Xfrontend -disable-reflection-metadata -import-objc-header CGVirtualDisplay.h main.swift Localization.swift Telemetry.swift Updater.swift Advanced.swift Extras.swift AutoOutdoor.swift -o "$APP/Contents/MacOS/WakeDisplay" \
+swiftc -Osize -wmo -enforce-exclusivity=unchecked -Xfrontend -disable-reflection-metadata -import-objc-header CGVirtualDisplay.h main.swift Localization.swift Telemetry.swift Updater.swift Advanced.swift Extras.swift AutoOutdoor.swift McpServer.swift McpKit.swift ReopenHere.swift -o "$APP/Contents/MacOS/WakeDisplay" \
   -Xlinker -dead_strip -Xlinker -dead_strip_dylibs "${EXTRA[@]}" -framework Cocoa -framework Carbon -framework IOKit -framework Metal -framework QuartzCore
 strip -x "$APP/Contents/MacOS/WakeDisplay"
 
-codesign --force --sign - "$APP"   # ad-hoc 签名 / ad-hoc signature
+# 用钥匙串里固定的开发证书签名：隐私权限按签名记，ad-hoc 每次重新编译 cdhash 都变、权限就丢；没有证书才退回 ad-hoc
+SIGN_ID="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | awk '/"Apple Development: /{print $2; exit}')}"
+xattr -cr "$APP"
+codesign --force --timestamp=none --sign "${SIGN_ID:--}" "$APP"   # ad-hoc 签名 / ad-hoc signature
 
 # CI sets SKIP_INSTALL=1 to only build the .app
 if [ -n "$SKIP_INSTALL" ]; then echo "✅ Built $APP $VERSION"; exit 0; fi
