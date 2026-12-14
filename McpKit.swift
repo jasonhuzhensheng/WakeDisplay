@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jason Hu (胡震生) — GPL-3.0-or-later. The WakeDisplay name and logo are not covered, see TRADEMARKS.md
 // McpKit.swift — 给 Jason 的 App 加 MCP 的通用代码（自包含，只依赖 Foundation / ImageIO）。
 // 规范见同目录 MCP-SPEC.md。样板实现：AI作图（~/Documents/AI project/AI作图moss）。
 // 调别的 App：文件末尾 McpKit.callApp / callCLI（先走 MCP网关，不通再直连并补报，规范第 9 节）；队列窗口见 McpQueue.swift。

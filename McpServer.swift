@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jason Hu (胡震生) — GPL-3.0-or-later. The WakeDisplay name and logo are not covered, see TRADEMARKS.md
 // MCP 入口（MCP-SPEC：~/.claude/snippets/MCP-SPEC.md）：`WakeDisplay --mcp` 走标准输入输出，不开窗口、不出菜单栏图标。
 // 查询（显示器、分辨率、当前显示模式）在 --mcp 进程里直接读；会改显示设置的都先预览，带 confirm: true 才执行，
 // 交给正在运行的 WakeDisplay（wakedisplay:// 地址，没开就在后台拉起），因为显示模式、户外模式的伽马表跟着 App 进程走。

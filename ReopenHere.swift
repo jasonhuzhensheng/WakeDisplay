@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Jason Hu (胡震生) — GPL-3.0-or-later. The WakeDisplay name and logo are not covered, see TRADEMARKS.md
 import AppKit
 
 /// 点图标在当前位置打开：复用已有窗口，跟到鼠标所在的屏幕和当前桌面（Space）。
