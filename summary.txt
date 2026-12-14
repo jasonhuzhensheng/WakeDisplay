@@ -1,0 +1,15 @@
+commit: 884788f
+version: VERSION="1.32"
+binary: 418464 bytes
+zip (same as release): 219365 bytes
+app bundle: 456 KB on disk
+macOS: 15.8.3 (arm64)
+[en] launch: OK
+[en] after menu: still running
+[zh-Hans] launch: OK
+[zh-Hans] after menu: still running
+metrics run 1: trace icon: 339 ms trace ready: 355 ms  | memory(footprint)=8162 KB (16384 bytes per page) | rss=23136 KB | cpu=0:00.32
+metrics run 2: trace icon: 261 ms trace ready: 286 ms  | memory(footprint)=8114 KB (16384 bytes per page) | rss=23088 KB | cpu=0:00.34
+metrics run 3: trace icon: 270 ms trace ready: 289 ms  | memory(footprint)=8097 KB (16384 bytes per page) | rss=23024 KB | cpu=0:00.32
+wallpaper: /System/Library/Desktop Pictures/iMac Blue.heic
+crash reports: none
