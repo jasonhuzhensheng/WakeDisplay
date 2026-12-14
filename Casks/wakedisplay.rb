@@ -2,8 +2,8 @@
 #   brew tap jasonhuzhensheng/wakedisplay https://github.com/jasonhuzhensheng/WakeDisplay
 #   brew install --cask wakedisplay
 cask "wakedisplay" do
-  version "1.31"
-  sha256 "c96c1994f8e5b0245af8672623ca3dfae1918da656a459df93ca084ba093bca9"
+  version "1.32"
+  sha256 "fcf3f70b45c0c914ee1148fd7630edee023455219917a4dae6879697829f9d51"
 
   url "https://github.com/jasonhuzhensheng/WakeDisplay/releases/download/v#{version}/WakeDisplay-v#{version}.zip"
   name "WakeDisplay"
