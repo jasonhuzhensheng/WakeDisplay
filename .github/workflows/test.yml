@@ -18,7 +18,7 @@ concurrency:
 
 jobs:
   test:
-    runs-on: macos-14   # Apple Silicon VM
+    runs-on: macos-15   # Apple Silicon VM
     steps:
       - uses: actions/checkout@v4
 
