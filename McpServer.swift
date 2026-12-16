@@ -12,8 +12,8 @@ enum WakeMCP {
         guard CommandLine.arguments.contains(where: { $0 == "--mcp" || $0 == "--tool" || $0 == "--tools" }) else { return }
         McpKit.caller = name
         McpKit.uses = []
-        McpKit.handleCommandLine(name: name, title: "WakeDisplay", version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
-            instructions: "WakeDisplay：菜单栏显示器工具。能列出接着的显示器和它们的分辨率、唤醒不亮的外接屏、切换显示模式（阅读 / 墨水屏 / 编程 / 电影 / 游戏 / 全屏黑白）、改分辨率、开关户外模式（内建屏提亮）。先调 list_displays 看有哪些屏和编号；改设置的工具不带 confirm 只预览。",
+        McpKit.handleCommandLine(name: name, title: appName, version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
+            instructions: "\(appName)：菜单栏显示器工具。能列出接着的显示器和它们的分辨率、唤醒不亮的外接屏、切换显示模式（阅读 / 墨水屏 / 编程 / 电影 / 游戏 / 全屏黑白）、改分辨率、开关户外模式（内建屏提亮）。先调 list_displays 看有哪些屏和编号；改设置的工具不带 confirm 只预览。",
             tools: tools)
     }
 
@@ -46,8 +46,8 @@ enum WakeMCP {
                 guard a.bool("confirm") == true else {
                     return .text("预览：将强制重置所有显示器（先全部休眠再唤醒，再镜像开 / 关一次），屏幕会闪一下。确认请带 confirm: true。")
                 }
-                guard sendToApp("reset") else { return .fail("没能把指令交给 WakeDisplay") }
-                return .text("已让 WakeDisplay 强制重置显示器，几秒后生效。")
+                guard sendToApp("reset") else { return .fail("没能把指令交给 \(appName)") }
+                return .text("已让 \(appName) 强制重置显示器，几秒后生效。")
             }
             declareUserActivity(); ddcPowerOn(); probeDisplays()
             usleep(1_500_000)
@@ -68,7 +68,7 @@ enum WakeMCP {
                 guard a.bool("confirm") == true else {
                     return .text("预览：将把所有屏幕\(on ? "切成真黑白（墨水屏色调）" : "恢复彩色")。现在：\((st["grayAll"] as? Bool) == true ? "黑白" : "彩色")。确认请带 confirm: true。")
                 }
-                guard sendToApp("grayscale?on=\(on ? 1 : 0)") else { return .fail("没能把指令交给 WakeDisplay") }
+                guard sendToApp("grayscale?on=\(on ? 1 : 0)") else { return .fail("没能把指令交给 \(appName)") }
                 return .json(["done": true, "state": waitState()])
             }
             guard ["original", "reading", "eink", "coding", "movie", "gaming"].contains(mode) else { return .fail("mode 不对：\(mode)") }
@@ -80,7 +80,7 @@ enum WakeMCP {
             guard a.bool("confirm") == true else {
                 return .text("预览：将切换显示模式\n" + lines.joined(separator: "\n") + "\n确认请带 confirm: true。")
             }
-            for d in ds { guard sendToApp("mode?display=\(d)&mode=\(mode)") else { return .fail("没能把指令交给 WakeDisplay") } }
+            for d in ds { guard sendToApp("mode?display=\(d)&mode=\(mode)") else { return .fail("没能把指令交给 \(appName)") } }
             return .json(["done": lines, "state": waitState()])
         },
         McpTool(name: "set_resolution",
@@ -103,7 +103,7 @@ enum WakeMCP {
             guard a.bool("confirm") == true else {
                 return .text("预览：\(displayName(d))（\(d)）分辨率 \(cur) → \(to)。确认请带 confirm: true。")
             }
-            guard sendToApp("resolution?display=\(d)&w=\(m.w)&h=\(m.h)&hidpi=\(m.hidpi ? 1 : 0)&hz=\(m.hz)") else { return .fail("没能把指令交给 WakeDisplay") }
+            guard sendToApp("resolution?display=\(d)&w=\(m.w)&h=\(m.h)&hidpi=\(m.hidpi ? 1 : 0)&hz=\(m.hz)") else { return .fail("没能把指令交给 \(appName)") }
             usleep(1_500_000)
             let now = CGDisplayCopyDisplayMode(target(d)).map { "\($0.width)x\($0.height)\($0.pixelWidth > $0.width ? " HiDPI" : "")" } ?? "?"
             return .text("已改：\(displayName(d)) 现在是 \(now)。")
@@ -120,7 +120,7 @@ enum WakeMCP {
                 return .text("预览：户外模式 \(now ? "开" : "关") → \(on ? "开" : "关")\(now == on ? "（不用变）" : "")。确认请带 confirm: true。")
             }
             if now == on { return .text("户外模式已经是\(on ? "开" : "关")的，没动。") }
-            guard sendToApp("outdoor?on=\(on ? 1 : 0)") else { return .fail("没能把指令交给 WakeDisplay") }
+            guard sendToApp("outdoor?on=\(on ? 1 : 0)") else { return .fail("没能把指令交给 \(appName)") }
             return .json(["done": true, "state": waitState()])
         },
     ] }

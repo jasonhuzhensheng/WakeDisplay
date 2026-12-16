@@ -4,6 +4,9 @@
 import Cocoa
 
 private let ud = UserDefaults.standard
+/// 显示给用户看的名字：取 Info.plist 的显示名（本机安装版是「AI唤醒屏幕」，公开发布版是 WakeDisplay）
+let appName = Bundle.main.infoDictionary?["CFBundleDisplayName"] as? String ?? "WakeDisplay"
+func named(_ s: String) -> String { s.replacingOccurrences(of: "WakeDisplay", with: appName) }
 let repoURL = "https://github.com/jasonhuzhensheng/WakeDisplay"
 
 // MARK: - Sponsorship (fill in to show; empty entries are hidden from the menu)
@@ -44,7 +47,7 @@ enum WhatsNew {
             }
             DispatchQueue.main.async {
                 let a = NSAlert()
-                a.messageText = L("What's New in ") + "WakeDisplay v\(version)"
+                a.messageText = L("What's New in ") + "\(appName) v\(version)"
                 a.informativeText = notes.isEmpty ? repoURL + "/releases" : notes
                 a.addButton(withTitle: L("Close"))
                 a.addButton(withTitle: L("Open GitHub"))

@@ -5,8 +5,11 @@
 set -e
 cd "$(dirname "$0")"
 
-VERSION="1.32"
-APP=WakeDisplay.app
+VERSION="1.33"
+# 公开发布版（CI，SKIP_INSTALL=1）叫 WakeDisplay；装在本机的叫「AI唤醒屏幕」。bundle id、数据目录、wakedisplay:// 都不变
+NAME=WakeDisplay
+[ -n "$SKIP_INSTALL" ] || { NAME="AI唤醒屏幕"; VERSION="1.33.1"; }
+APP="$NAME.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
@@ -16,8 +19,9 @@ cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleName</key><string>WakeDisplay</string>
-  <key>CFBundleDisplayName</key><string>WakeDisplay</string>
+  <key>CFBundleName</key><string>$NAME</string>
+  <key>CFBundleDisplayName</key><string>$NAME</string>
+  <key>NSHumanReadableCopyright</key><string>作者：Jason Hu</string>
   <key>CFBundleIdentifier</key><string>com.jason.wakedisplay</string>
   <key>CFBundleVersion</key><string>$VERSION</string>
   <key>CFBundleShortVersionString</key><string>$VERSION</string>
@@ -46,6 +50,7 @@ strip -x "$APP/Contents/MacOS/WakeDisplay"
 # 用钥匙串里固定的开发证书签名：隐私权限按签名记，ad-hoc 每次重新编译 cdhash 都变、权限就丢；没有证书才退回 ad-hoc
 SIGN_ID="${SIGN_IDENTITY:-$(security find-identity -v -p codesigning 2>/dev/null | awk '/"Apple Development: /{print $2; exit}')}"
 xattr -cr "$APP"
+if [ -z "$SKIP_INSTALL" ] && [ -x "$HOME/.claude/snippets/app-identity.sh" ]; then "$HOME/.claude/snippets/app-identity.sh" "$APP"; fi   # 作者、后台进程名
 codesign --force --timestamp=none --sign "${SIGN_ID:--}" "$APP"   # ad-hoc 签名 / ad-hoc signature
 
 # CI sets SKIP_INSTALL=1 to only build the .app

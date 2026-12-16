@@ -8,6 +8,8 @@ enum Updater {
     static let latestAPI = URL(string: "https://api.github.com/repos/jasonhuzhensheng/WakeDisplay/releases/latest")!
     static let bundleID = "com.jason.wakedisplay"
     private static var busy = false
+    /// 本机改名版（「AI唤醒屏幕」）：不装 GitHub 上的公开版，否则会被换回 WakeDisplay；要更新就从源码重新编译
+    static var isLocalBuild: Bool { appName != "WakeDisplay" }
 
     /// On by default
     static var autoUpdate: Bool {
@@ -64,7 +66,7 @@ enum Updater {
 
     private static func backgroundCheck() {
         lastCheck = Date()
-        guard autoUpdate, !busy, !outdoor.isOn else { return }   // don't yank the screen out from under outdoor mode
+        guard !isLocalBuild, autoUpdate, !busy, !outdoor.isOn else { return }   // don't yank the screen out from under outdoor mode
         fetchLatest { r in
             guard let r, isNewer(r.version, than: currentVersion) else { return }
             install(r, interactive: false)
@@ -76,8 +78,9 @@ enum Updater {
         fetchLatest { r in
             guard let r else { alert(L("Update failed: ") + "GitHub", ""); return }
             guard isNewer(r.version, than: currentVersion) else {
-                alert(L("You're up to date."), "WakeDisplay \(currentVersion)"); return
+                alert(L("You're up to date."), "\(appName) \(currentVersion)"); return
             }
+            if isLocalBuild { alert(L("A new version is available: ") + "v\(r.version)", "「\(appName)」是本机改名版，要更新请从源码重新编译（./build.sh）。"); return }
             let a = NSAlert()
             a.messageText = L("A new version is available: ") + "v\(r.version)"
             a.informativeText = "v\(currentVersion) → v\(r.version)"
