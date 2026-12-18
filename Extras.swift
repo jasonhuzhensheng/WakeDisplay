@@ -333,3 +333,45 @@ final class ShareController: NSObject, NSSharingServicePickerDelegate {
         }
     }
 }
+
+// MARK: - Background errors: log (all builds); local install also reports to the AI gateway
+//
+// Background work (per-display restore, sharp scaling, outdoor mode, display modes, light sensor)
+// has no UI to show a failure in, so it is written to the system log (Console / `log show`).
+// The public build stops there. Jason's local build (build.sh without SKIP_INSTALL adds
+// -D LOCAL_GATEWAY) also posts it to the local AI gateway's error queue; that code is not compiled
+// into public builds at all.
+// 后台出错：所有版本写系统日志；只有本机安装版（-D LOCAL_GATEWAY）另报 AI网关 统一错误队列。
+
+private let lastBackgroundError = NSMutableDictionary()   // ObjC dictionary: no generic code added to the binary
+
+/// `kind`: what kind of work failed (no IDs / names in it); `context`: details for whoever fixes it
+func backgroundError(_ kind: String, _ message: String, code: Int32? = nil, transient: Bool = false, context: String = "") {
+    let error = code.map { message + " " + String($0) } ?? message
+    let key = kind + "|" + error, now = Date.timeIntervalSinceReferenceDate
+    if let t = lastBackgroundError[key] as? Double, now - t < 600 { return }   // timers repeat: once per 10 min
+    lastBackgroundError[key] = now
+    NSLog("WakeDisplay background error [%@]: %@ — %@", kind, error, context)
+    #if LOCAL_GATEWAY
+    GatewayErrors.report(kind: kind, error: error, transient: transient, context: context)
+    #endif
+}
+
+#if LOCAL_GATEWAY
+enum GatewayErrors {
+    static func report(kind: String, error: String, transient: Bool, context: String) {
+        let ver = Updater.currentVersion
+        var body: [String: Any] = ["app": "wakedisplay", "kind": kind, "error": String(error.prefix(2000)), "transient": transient,
+                                   "context": String((context + "\n版本 \(ver)；日志：log show --last 1h --predicate 'process == \"\(appName)\"' | grep 'background error'").suffix(4000))]
+        var dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()   // source repo, for the auto-fix
+        while dir.path.count > 1, !FileManager.default.fileExists(atPath: dir.path + "/.git") { dir.deleteLastPathComponent() }
+        if dir.path.count > 1 { body["repo"] = dir.path }
+        var req = URLRequest(url: URL(string: "http://127.0.0.1:47840/api/errors")!, timeoutInterval: 3)
+        req.httpMethod = "POST"
+        req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        McpKit.gatewayAuthorize(&req)
+        URLSession.shared.dataTask(with: req) { _, _, _ in }.resume()   // gateway not running → drop it; the error will recur
+    }
+}
+#endif

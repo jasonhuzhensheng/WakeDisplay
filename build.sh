@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 VERSION="1.33"
 # 公开发布版（CI，SKIP_INSTALL=1）叫 WakeDisplay；装在本机的叫「AI唤醒屏幕」。bundle id、数据目录、wakedisplay:// 都不变
 NAME=WakeDisplay
-[ -n "$SKIP_INSTALL" ] || { NAME="AI唤醒屏幕"; VERSION="1.33.1"; }
+[ -n "$SKIP_INSTALL" ] || { NAME="AI唤醒屏幕"; VERSION="1.33.2"; }
 APP="$NAME.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
@@ -42,6 +42,7 @@ echo "▶ 编译主程序 / Building app…"
 EXTRA=()
 [ -n "$LINK_MAP" ] && EXTRA=(-Xlinker -map -Xlinker linkmap.txt)   # CI size analysis
 [ -n "$TRACE" ] && EXTRA+=(-D TRACE)                                  # CI startup timing build
+[ -z "$SKIP_INSTALL" ] && EXTRA+=(-D LOCAL_GATEWAY)                    # 本机安装版：后台出错另报 AI网关 错误队列（公开版 / CI 不带）
 # -Osize: optimise for size · -dead_strip: drop unused code · strip -x: drop local symbols
 swiftc -Osize -wmo -enforce-exclusivity=unchecked -Xfrontend -disable-reflection-metadata -import-objc-header CGVirtualDisplay.h main.swift Localization.swift Telemetry.swift Updater.swift Advanced.swift Extras.swift AutoOutdoor.swift McpServer.swift McpKit.swift ReopenHere.swift -o "$APP/Contents/MacOS/WakeDisplay" \
   -Xlinker -dead_strip -Xlinker -dead_strip_dylibs "${EXTRA[@]}" -framework Cocoa -framework Carbon -framework IOKit -framework Metal -framework QuartzCore

@@ -86,8 +86,16 @@ enum AutoOutdoor {
         if !isOnNow, let l = lastLux, l >= sensitivity.offLux { suppressed = true }
     }
 
+    private static var sensorFails = 0
     private static func tick() {
-        guard let lux = LightSensor.lux() else { return }
+        guard let lux = LightSensor.lux() else {
+            sensorFails += 1
+            if lastLux != nil, sensorFails == 30 {   // it worked before, now a minute of failed reads
+                backgroundError("自动户外模式读光线传感器", "读过数，之后连续 30 次读不到", context: "AutoOutdoor.swift tick")
+            }
+            return
+        }
+        sensorFails = 0
         lastLux = lux
         let s = sensitivity
         if lux >= s.onLux { brightSeconds += 2; darkSeconds = 0 }

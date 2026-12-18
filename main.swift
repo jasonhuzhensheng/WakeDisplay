@@ -181,11 +181,14 @@ func displayName(_ d: CGDirectDisplayID) -> String {
     for s in NSScreen.screens where (s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID) == d { return s.localizedName }
     return nameCache[d] ?? L("Display ") + "\(d)"
 }
-func setMode(_ d: CGDirectDisplayID, _ m: CGDisplayMode) {
+@discardableResult
+func setMode(_ d: CGDirectDisplayID, _ m: CGDisplayMode) -> CGError {
     var cfg: CGDisplayConfigRef?
-    guard CGBeginDisplayConfiguration(&cfg) == .success else { return }
-    CGConfigureDisplayWithDisplayMode(cfg, d, m, nil)
-    CGCompleteDisplayConfiguration(cfg, .permanently)
+    let e = CGBeginDisplayConfiguration(&cfg)
+    guard e == .success else { return e }
+    let c = CGConfigureDisplayWithDisplayMode(cfg, d, m, nil)
+    guard c == .success else { CGCancelDisplayConfiguration(cfg); return c }
+    return CGCompleteDisplayConfiguration(cfg, .permanently)
 }
 /// Larger text = next lower HiDPI resolution; smaller text = the reverse
 func stepText(_ d: CGDirectDisplayID, larger: Bool) {
@@ -300,11 +303,17 @@ func enableSharpScaling(_ physical: CGDirectDisplayID, width wanted: Int? = nil)
     // Give WindowServer a moment to bring the virtual display online, then mirror the panel onto it
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
         var cfg: CGDisplayConfigRef?
-        guard CGBeginDisplayConfiguration(&cfg) == .success else { return }
-        CGConfigureDisplayWithDisplayMode(cfg, physical, native, nil)       // panel stays at native pixels
-        if let m = virtualMode(vid, width: target) { CGConfigureDisplayWithDisplayMode(cfg, vid, m, nil) }
-        CGConfigureDisplayMirrorOfDisplay(cfg, physical, vid)              // panel shows the HiDPI desktop
-        CGCompleteDisplayConfiguration(cfg, .forSession)
+        var e = CGBeginDisplayConfiguration(&cfg)
+        if e == .success {
+            CGConfigureDisplayWithDisplayMode(cfg, physical, native, nil)       // panel stays at native pixels
+            if let m = virtualMode(vid, width: target) { CGConfigureDisplayWithDisplayMode(cfg, vid, m, nil) }
+            CGConfigureDisplayMirrorOfDisplay(cfg, physical, vid)              // panel shows the HiDPI desktop
+            e = CGCompleteDisplayConfiguration(cfg, .forSession)
+        }
+        if e != .success {
+            backgroundError("清晰缩放镜像到虚拟显示器", "CGError", code: e.rawValue,
+                            context: "main.swift enableSharpScaling 镜像那步")
+        }
     }
     UserDefaults.standard.set(target, forKey: displayKey(physical))
     return true
@@ -324,7 +333,10 @@ func disableSharpScaling(_ physical: CGDirectDisplayID) {
 /// Re-enable sharp scaling for displays where it was on last time
 func restoreSharpScaling() {
     for d in physicalExternals() where UserDefaults.standard.object(forKey: displayKey(d)) != nil {
-        enableSharpScaling(d)
+        if !enableSharpScaling(d) {
+            backgroundError("恢复清晰缩放", "建不了 HiDPI 虚拟显示器",
+                            context: "main.swift restoreSharpScaling")
+        }
     }
 }
 
@@ -391,7 +403,8 @@ final class OutdoorMode {
         isOn = true
         var cur: Float = 0
         if let get = DS.get, get(d, &cur) == 0 { savedBrightness = cur }
-        _ = DS.set?(d, 1.0)
+        if let set = DS.set { let r = set(d, 1.0); if r != 0 { backgroundError("户外模式调亮度", "DisplayServicesSetBrightness", code: r, context: "main.swift OutdoorMode.start") } }
+        else { backgroundError("户外模式调亮度", "DisplayServices 不可用", context: "main.swift OutdoorMode.start") }
 
         if let screen = screenFor(d) {
             boost = OutdoorMode.available(screen)
@@ -423,14 +436,17 @@ final class OutdoorMode {
     private func apply(force: Bool = false) {
         guard isOn else { return }
         var cur: Float = 0
-        if force || DS.get?(display, &cur) != 0 || cur < 0.995 { _ = DS.set?(display, 1.0) }
+        if force || DS.get?(display, &cur) != 0 || cur < 0.995, let r = DS.set?(display, 1.0), r != 0 {
+            backgroundError("户外模式调亮度", "DisplayServicesSetBrightness", code: r, context: "main.swift OutdoorMode.apply")
+        }
         // The EDR frame stays on screen by itself; repaint it only occasionally (every ~10 s)
         if force || ticks % 5 == 0 { renderEDR() }
         ticks &+= 1
         guard boost > 1.01, !boostR.isEmpty else { return }
         // Base table × boost (precomputed). Values > 1.0 only take effect while EDR is active.
         if !force, gammaStillApplied() { return }
-        CGSetDisplayTransferByTable(display, UInt32(boostR.count), boostR, boostG, boostB)
+        let e = CGSetDisplayTransferByTable(display, UInt32(boostR.count), boostR, boostG, boostB)
+        if e != .success { backgroundError("户外模式提亮 gamma", "CGError", code: e.rawValue, context: "main.swift OutdoorMode.apply") }
     }
 
     /// Compare the live gamma table with ours (a read is much cheaper than a write + recomposite)
@@ -589,7 +605,8 @@ enum EInk {
         if grayAll { cgForceToGray?(true) }
         for (d, m) in modes {
             let f = m.formula
-            CGSetDisplayTransferByFormula(d, f[0].0, f[0].1, f[0].2, f[1].0, f[1].1, f[1].2, f[2].0, f[2].1, f[2].2)
+            let e = CGSetDisplayTransferByFormula(d, f[0].0, f[0].1, f[0].2, f[1].0, f[1].1, f[1].2, f[2].0, f[2].1, f[2].2)
+            if e != .success { backgroundError("显示模式设色彩", "CGError", code: e.rawValue, context: "main.swift EInk.apply") }
         }
     }
 
@@ -982,10 +999,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func actToggleAutoWake() {
         if let t = autoWakeTimer { t.invalidate(); autoWakeTimer = nil; return }
         Telemetry.feature("autoWake")
+        var futile = 0   // wakes in a row that left an external still asleep
         autoWakeTimer = every(5, tolerance: 1.5) {
             let exts = physicalExternals()
             let builtinAwake = CGDisplayIsAsleep(CGMainDisplayID()) == 0
-            if builtinAwake && exts.contains(where: { CGDisplayIsAsleep($0) != 0 }) { wakeSoft() }
+            if builtinAwake && exts.contains(where: { CGDisplayIsAsleep($0) != 0 }) {
+                wakeSoft(); futile += 1
+                if futile % 12 == 0 {   // about a minute of trying
+                    backgroundError("自动唤醒外接屏", "连续唤醒约一分钟外接屏仍在睡眠", transient: true, context: "main.swift actToggleAutoWake")
+                }
+            } else { futile = 0 }
         }
     }
 

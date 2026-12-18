@@ -80,11 +80,14 @@ enum SoftDisconnect {
         get { (ud.array(forKey: "softDisabled") as? [Int] ?? []).map { CGDirectDisplayID($0) } }
         set { ud.set(newValue.map { Int($0) }, forKey: "softDisabled") }
     }
-    static func set(_ d: CGDirectDisplayID, enabled: Bool) {
+    @discardableResult
+    static func set(_ d: CGDirectDisplayID, enabled: Bool) -> CGError {
         var cfg: CGDisplayConfigRef?
-        guard CGBeginDisplayConfiguration(&cfg) == .success else { return }
-        _ = CGSConfigureDisplayEnabled(cfg, d, enabled)
-        CGCompleteDisplayConfiguration(cfg, .forSession)
+        let e = CGBeginDisplayConfiguration(&cfg)
+        guard e == .success else { return e }
+        let c = CGSConfigureDisplayEnabled(cfg, d, enabled)
+        guard c == .success else { CGCancelDisplayConfiguration(cfg); return c }
+        return CGCompleteDisplayConfiguration(cfg, .forSession)
     }
     static func disconnect(_ d: CGDirectDisplayID) {
         // Never switch off the last visible screen
@@ -95,7 +98,12 @@ enum SoftDisconnect {
         disabled = Array(Set(disabled + [d]))
     }
     static func reconnectAll() {
-        for d in disabled { set(d, enabled: true) }
+        for d in disabled {
+            let e = set(d, enabled: true)
+            if e != .success, CGDisplayIsOnline(d) != 0 {   // an unplugged monitor can't be reconnected: not an error
+                backgroundError("重连软断开的显示器", "CGError", code: e.rawValue, context: "Advanced.swift SoftDisconnect.reconnectAll")
+            }
+        }
         disabled = []
     }
 }
@@ -164,7 +172,10 @@ enum PerDisplay {
             let all = CGDisplayCopyAllDisplayModes(d, opts) as? [CGDisplayMode] ?? []
             if let m = all.first(where: { $0.width == s[0] && $0.height == s[1] && $0.pixelWidth == s[2] && Int($0.refreshRate.rounded()) == s[3] })
                 ?? all.first(where: { $0.width == s[0] && $0.height == s[1] && $0.pixelWidth == s[2] }) {
-                setMode(d, m)
+                let e = setMode(d, m)
+                if e != .success {
+                    backgroundError("按显示器恢复分辨率", "CGError", code: e.rawValue, context: "Advanced.swift PerDisplay.restore")
+                }
             }
         }
         if let b = ud.object(forKey: "bright.\(key)") as? Int {
