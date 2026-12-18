@@ -187,8 +187,8 @@ func setMode(_ d: CGDirectDisplayID, _ m: CGDisplayMode) -> CGError {
     let e = CGBeginDisplayConfiguration(&cfg)
     guard e == .success else { return e }
     let c = CGConfigureDisplayWithDisplayMode(cfg, d, m, nil)
-    guard c == .success else { CGCancelDisplayConfiguration(cfg); return c }
-    return CGCompleteDisplayConfiguration(cfg, .permanently)
+    let done = CGCompleteDisplayConfiguration(cfg, .permanently)
+    return c != .success ? c : done
 }
 /// Larger text = next lower HiDPI resolution; smaller text = the reverse
 func stepText(_ d: CGDirectDisplayID, larger: Bool) {
@@ -1006,7 +1006,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if builtinAwake && exts.contains(where: { CGDisplayIsAsleep($0) != 0 }) {
                 wakeSoft(); futile += 1
                 if futile % 12 == 0 {   // about a minute of trying
-                    backgroundError("自动唤醒外接屏", "连续唤醒约一分钟外接屏仍在睡眠", transient: true, context: "main.swift actToggleAutoWake")
+                    NSLog("WakeDisplay auto-wake: external still asleep after %d tries (monitor may be switched off; not reported)", futile)
                 }
             } else { futile = 0 }
         }

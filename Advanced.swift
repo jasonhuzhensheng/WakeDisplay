@@ -86,8 +86,8 @@ enum SoftDisconnect {
         let e = CGBeginDisplayConfiguration(&cfg)
         guard e == .success else { return e }
         let c = CGSConfigureDisplayEnabled(cfg, d, enabled)
-        guard c == .success else { CGCancelDisplayConfiguration(cfg); return c }
-        return CGCompleteDisplayConfiguration(cfg, .forSession)
+        let done = CGCompleteDisplayConfiguration(cfg, .forSession)
+        return c != .success ? c : done
     }
     static func disconnect(_ d: CGDirectDisplayID) {
         // Never switch off the last visible screen

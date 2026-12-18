@@ -363,9 +363,12 @@ enum GatewayErrors {
         let ver = Updater.currentVersion
         var body: [String: Any] = ["app": "wakedisplay", "kind": kind, "error": String(error.prefix(2000)), "transient": transient,
                                    "context": String((context + "\n版本 \(ver)；日志：log show --last 1h --predicate 'process == \"\(appName)\"' | grep 'background error'").suffix(4000))]
-        var dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()   // source repo, for the auto-fix
+        // Source repo, for the auto-fix. build.sh passes relative file names, so #filePath is relative: fall back to the usual checkout
+        var dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         while dir.path.count > 1, !FileManager.default.fileExists(atPath: dir.path + "/.git") { dir.deleteLastPathComponent() }
+        let usual = NSHomeDirectory() + "/Downloads/WakeDisplay"
         if dir.path.count > 1 { body["repo"] = dir.path }
+        else if FileManager.default.fileExists(atPath: usual + "/.git") { body["repo"] = usual }
         var req = URLRequest(url: URL(string: "http://127.0.0.1:47840/api/errors")!, timeoutInterval: 3)
         req.httpMethod = "POST"
         req.httpBody = try? JSONSerialization.data(withJSONObject: body)
