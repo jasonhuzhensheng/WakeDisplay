@@ -364,11 +364,11 @@ enum GatewayErrors {
         var body: [String: Any] = ["app": "wakedisplay", "kind": kind, "error": String(error.prefix(2000)), "transient": transient,
                                    "context": String((context + "\n版本 \(ver)；日志：log show --last 1h --predicate 'process == \"\(appName)\"' | grep 'background error'").suffix(4000))]
         // Source repo, for the auto-fix. build.sh passes relative file names, so #filePath is relative: fall back to the usual checkout
-        var dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        while dir.path.count > 1, !FileManager.default.fileExists(atPath: dir.path + "/.git") { dir.deleteLastPathComponent() }
-        let usual = NSHomeDirectory() + "/Downloads/WakeDisplay"
-        if dir.path.count > 1 { body["repo"] = dir.path }
-        else if FileManager.default.fileExists(atPath: usual + "/.git") { body["repo"] = usual }
+        // Don't probe the disk: the checkout lives in ~/Downloads, which macOS guards with a permission prompt.
+        // Derive it from the path only (Jason 2026-12-20: apps only touch their own folders).
+        let file = #filePath
+        body["repo"] = file.hasPrefix("/") ? URL(fileURLWithPath: file).deletingLastPathComponent().path
+                                           : NSHomeDirectory() + "/Downloads/WakeDisplay"
         var req = URLRequest(url: URL(string: "http://127.0.0.1:47840/api/errors")!, timeoutInterval: 3)
         req.httpMethod = "POST"
         req.httpBody = try? JSONSerialization.data(withJSONObject: body)
