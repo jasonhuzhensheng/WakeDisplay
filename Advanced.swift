@@ -164,7 +164,7 @@ enum PerDisplay {
         guard hidpiVirtuals[d] == nil, let m = CGDisplayCopyDisplayMode(d) else { return }
         ud.set([m.width, m.height, m.pixelWidth, Int(m.refreshRate.rounded())], forKey: "mode.\(monitorKey(d))")
     }
-    static func restore(_ d: CGDirectDisplayID) {
+    static func restore(_ d: CGDirectDisplayID, tries: Int = 3) {
         guard enabled else { return }
         let key = monitorKey(d)
         if hidpiVirtuals[d] == nil, let s = ud.array(forKey: "mode.\(key)") as? [Int], s.count == 4 {
@@ -172,8 +172,17 @@ enum PerDisplay {
             let all = CGDisplayCopyAllDisplayModes(d, opts) as? [CGDisplayMode] ?? []
             if let m = all.first(where: { $0.width == s[0] && $0.height == s[1] && $0.pixelWidth == s[2] && Int($0.refreshRate.rounded()) == s[3] })
                 ?? all.first(where: { $0.width == s[0] && $0.height == s[1] && $0.pixelWidth == s[2] }) {
-                let e = setMode(d, m)
-                if e != .success {
+                // Already in that mode: nothing to set. A display that was just plugged in or is still waking can refuse
+                // the switch for a few seconds (CGError 1014), so try again before calling it a failure.
+                if let c = CGDisplayCopyDisplayMode(d), c.width == m.width, c.height == m.height, c.pixelWidth == m.pixelWidth,
+                   Int(c.refreshRate.rounded()) == Int(m.refreshRate.rounded()) {
+                } else if case let e = setMode(d, m), e != .success {
+                    if tries > 1 {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+                            if physicalExternals().contains(d) { restore(d, tries: tries - 1) }
+                        }
+                        return
+                    }
                     backgroundError("按显示器恢复分辨率", "CGError", code: e.rawValue, context: "Advanced.swift PerDisplay.restore")
                 }
             }

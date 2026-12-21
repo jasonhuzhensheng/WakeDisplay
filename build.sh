@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 VERSION="1.33"
 # 公开发布版（CI，SKIP_INSTALL=1）叫 WakeDisplay；装在本机的叫「AI唤醒屏幕」。bundle id、数据目录、wakedisplay:// 都不变
 NAME=WakeDisplay
-[ -n "$SKIP_INSTALL" ] || { NAME="AI唤醒屏幕"; VERSION="1.33.3"; }
+[ -n "$SKIP_INSTALL" ] || { NAME="AI唤醒屏幕"; VERSION="1.33.4"; }
 APP="$NAME.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
